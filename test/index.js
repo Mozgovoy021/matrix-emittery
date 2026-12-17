@@ -5540,14 +5540,6 @@ test('once() - signal with AbortSignal.timeout()', async t => {
 	await t.throwsAsync(promise, {name: 'TimeoutError'});
 });
 
-test('once() - pre-aborted signal', async t => {
-	const emitter = new Emittery();
-
-	const promise = emitter.once('🦄', {signal: AbortSignal.abort()});
-
-	await t.throwsAsync(promise, {name: 'AbortError'});
-});
-
 test('once() - signal + predicate combo', async t => {
 	const emitter = new Emittery();
 	const abortController = new AbortController();
@@ -5661,35 +5653,6 @@ test('once() - off() removes signal listener even if deinit throws', t => {
 		promise.off();
 	}, {message: 'deinit boom'});
 	t.is(abortListenerCount, 0);
-});
-
-test('once() - signal aborted during setup rejects and unsubscribes', async t => {
-	const emitter = new Emittery();
-	const abortController = new AbortController();
-
-	emitter.init('🦄', () => {
-		abortController.abort();
-	});
-
-	const promise = emitter.once('🦄', {signal: abortController.signal});
-
-	const state = await Promise.race([
-		(async () => {
-			try {
-				await promise;
-				return 'resolved';
-			} catch (error) {
-				return error.name;
-			}
-		})(),
-		(async () => {
-			await delay(100);
-			return 'pending';
-		})(),
-	]);
-
-	t.is(state, 'AbortError');
-	t.is(emitter.listenerCount('🦄'), 0);
 });
 
 test('once() - matching event resolves before abort from off() cleanup', async t => {

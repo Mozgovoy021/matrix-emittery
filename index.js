@@ -707,10 +707,6 @@ export default class Emittery {
 				throw new TypeError('predicate must be a function');
 			}
 
-			if (signal?.aborted) {
-				throw signal.reason;
-			}
-
 			let listener = () => {};
 			const unsubscribe = () => {
 				removeAbortListener();
@@ -744,7 +740,7 @@ export default class Emittery {
 			this.on(eventNames, listener);
 			off = unsubscribe;
 
-			removeAbortListener = addAbortListener(signal, () => {
+			const onAbort = () => {
 				if (isSettled) {
 					return;
 				}
@@ -756,7 +752,10 @@ export default class Emittery {
 				// A throwing unsubscribe skips the assignment inside it, but the promise must settle either way.
 				isSettled = true;
 				reject(signal.reason);
-			});
+			};
+
+			signal?.addEventListener('abort', onAbort, {once: true});
+			removeAbortListener = () => signal?.removeEventListener('abort', onAbort);
 
 			promise.off = () => {
 				if (isSettled) {
