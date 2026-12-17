@@ -707,6 +707,10 @@ export default class Emittery {
 				throw new TypeError('predicate must be a function');
 			}
 
+			if (signal?.aborted) {
+				throw signal.reason;
+			}
+
 			let listener = () => {};
 			const unsubscribe = () => {
 				removeAbortListener();
@@ -754,8 +758,8 @@ export default class Emittery {
 				reject(signal.reason);
 			};
 
-			signal?.addEventListener('abort', onAbort, {once: true});
-			removeAbortListener = () => signal?.removeEventListener('abort', onAbort);
+			// `addAbortListener` also handles a signal aborted while subscribing (e.g. from an `init` callback), which a plain `abort` listener would miss.
+			removeAbortListener = addAbortListener(signal, onAbort);
 
 			promise.off = () => {
 				if (isSettled) {

@@ -5540,6 +5540,49 @@ test('once() - signal with AbortSignal.timeout()', async t => {
 	await t.throwsAsync(promise, {name: 'TimeoutError'});
 });
 
+const settleState = async promise => Promise.race([
+	(async () => {
+		try {
+			await promise;
+			return 'resolved';
+		} catch (error) {
+			return error.name;
+		}
+	})(),
+	(async () => {
+		await delay(100);
+		return 'pending';
+	})(),
+]);
+
+test('once() - pre-aborted signal rejects without subscribing', async t => {
+	const emitter = new Emittery();
+	let initCalls = 0;
+	emitter.init('🦄', () => {
+		initCalls++;
+	});
+
+	const promise = emitter.once('🦄', {signal: AbortSignal.abort()});
+
+	t.is(await settleState(promise), 'AbortError');
+	t.is(emitter.listenerCount('🦄'), 0);
+	t.is(initCalls, 0);
+});
+
+test('once() - signal aborted during setup rejects and unsubscribes', async t => {
+	const emitter = new Emittery();
+	const abortController = new AbortController();
+
+	emitter.init('🦄', () => {
+		abortController.abort();
+	});
+
+	const promise = emitter.once('🦄', {signal: abortController.signal});
+
+	t.is(await settleState(promise), 'AbortError');
+	t.is(emitter.listenerCount('🦄'), 0);
+});
+
 test('once() - signal + predicate combo', async t => {
 	const emitter = new Emittery();
 	const abortController = new AbortController();
